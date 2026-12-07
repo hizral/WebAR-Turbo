@@ -121,7 +121,7 @@
     </div>
   </div>
 
-  <script src="Build/WEBARBuild.loader.js"></script>
+  <script src="Build/WebAR_Turbo.loader.js"></script>
   <script type="module">
     import { Controller } from "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js";
 
@@ -136,14 +136,19 @@
     }
 
     createUnityInstance(document.querySelector("#unity-canvas"), {
-      dataUrl: "Build/WEBARBuild.data.unityweb",
-      frameworkUrl: "Build/WEBARBuild.framework.js.unityweb",
-      codeUrl: "Build/WEBARBuild.wasm.unityweb",
+      dataUrl: "Build/WebAR_Turbo.data.unityweb",
+      frameworkUrl: "Build/WebAR_Turbo.framework.js.unityweb",
+      codeUrl: "Build/WebAR_Turbo.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DreamEDGE",
       productName: "WebAR",
       productVersion: "0.1.0",
-      webglContextAttributes: { alpha: true, premultipliedAlpha: false }
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+      webglContextAttributes: {
+        alpha: true,
+        premultipliedAlpha: false,
+        powerPreference: "high-performance"
+      }
     }).then((instance) => {
       unityInstance = instance;
     });
@@ -161,8 +166,9 @@
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 640 },
-            height: { ideal: 480 }
+            width: { ideal: 640, max: 640 },
+            height: { ideal: 480, max: 480 },
+            frameRate: { ideal: 30, max: 30 }
           }
         });
 
@@ -185,9 +191,10 @@
         const controller = new Controller({
           inputWidth: video.videoWidth,
           inputHeight: video.videoHeight,
-          filterMinCF: 0.0001,
-          filterBeta: 1000,
-          missTolerance: 5,
+          filterMinCF: 0.0005,
+          filterBeta: 1500,
+          missTolerance: 12,
+          warmupTolerance: 2,
           onUpdate: (data) => {
             if (data.type === "updateMatrix") {
               const { targetIndex, worldMatrix } = data;
@@ -196,15 +203,24 @@
                   if (lastState !== "detected") {
                     lastState = "detected";
                     setTrackingStatus("detected", "Target Detected");
+                    unityInstance.SendMessage(unityObjName, "OnTargetStateChanged", "FOUND");
                   }
-                  unityInstance.SendMessage(unityObjName, "OnTargetUpdate", worldMatrix.join(","));
+                  if (window.mindarMatrixBuffer) {
+                    window.mindarMatrixBuffer.set(worldMatrix);
+                    window.mindarMatrixDirty = true;
+                  } else {
+                    unityInstance.SendMessage(unityObjName, "OnTargetUpdate", worldMatrix.join(","));
+                  }
                 } else {
                   frameCount++;
+                  const wasDetected = lastState === "detected";
                   if (lastState !== "scanning" || frameCount % 30 === 0) {
                     lastState = "scanning";
                     setTrackingStatus("scanning", "Scanning for Target... (" + frameCount + ")");
                   }
-                  unityInstance.SendMessage(unityObjName, "OnTargetUpdate", "LOST");
+                  if (wasDetected) {
+                    unityInstance.SendMessage(unityObjName, "OnTargetStateChanged", "LOST");
+                  }
                 }
               }
             }
