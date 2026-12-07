@@ -191,8 +191,8 @@
         const controller = new Controller({
           inputWidth: video.videoWidth,
           inputHeight: video.videoHeight,
-          filterMinCF: 0.01,
-          filterBeta: 10000,
+          filterMinCF: 0.001,
+          filterBeta: 500,
           missTolerance: 5,
           warmupTolerance: 1,
           onUpdate: (data) => {
