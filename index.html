@@ -191,9 +191,9 @@
         const controller = new Controller({
           inputWidth: video.videoWidth,
           inputHeight: video.videoHeight,
-          filterMinCF: 0.001,
-          filterBeta: 500,
-          missTolerance: 5,
+          filterMinCF: 0.00005,
+          filterBeta: 1500,
+          missTolerance: 6,
           warmupTolerance: 1,
           onUpdate: (data) => {
             if (data.type === "updateMatrix") {
