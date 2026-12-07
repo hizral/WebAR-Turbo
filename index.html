@@ -19,7 +19,7 @@
       height: 100vh;
       overflow: hidden;
     }
-    #camera-canvas, #unity-canvas {
+    #webcam-video, #unity-canvas {
       position: absolute;
       top: 0;
       left: 0;
@@ -27,16 +27,13 @@
       height: 100%;
       object-fit: cover;
     }
-    #camera-canvas {
+    #webcam-video {
       z-index: 1;
     }
     #unity-canvas {
       z-index: 2;
       background: transparent !important;
       pointer-events: auto;
-    }
-    #webcam-video {
-      display: none;
     }
     #tracking-badge {
       position: fixed;
@@ -112,7 +109,6 @@
 <body>
   <div id="ar-container">
     <video id="webcam-video" autoplay muted playsinline></video>
-    <canvas id="camera-canvas"></canvas>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
 
     <div id="tracking-badge" class="state-loading">
@@ -147,7 +143,7 @@
       companyName: "DreamEDGE",
       productName: "WebAR",
       productVersion: "0.1.0",
-      devicePixelRatio: 1,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       webglContextAttributes: {
         alpha: true,
         premultipliedAlpha: false,
@@ -159,8 +155,6 @@
 
     window.initMindARFromUnity = async function(targetFileUrl, unityObjName) {
       const video = document.getElementById("webcam-video");
-      const camCanvas = document.getElementById("camera-canvas");
-      const camCtx = camCanvas.getContext("2d", { alpha: false });
       const overlay = document.getElementById("start-overlay");
       const startBtn = document.getElementById("start-btn");
 
@@ -172,9 +166,9 @@
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 640, max: 640 },
-            height: { ideal: 480, max: 480 },
-            frameRate: { ideal: 30, max: 30 }
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 }
           }
         });
 
@@ -183,13 +177,12 @@
           video.onloadedmetadata = () => {
             video.width = video.videoWidth;
             video.height = video.videoHeight;
-            camCanvas.width = video.videoWidth;
-            camCanvas.height = video.videoHeight;
             video.play();
             resolve();
           };
         });
 
+        video.style.transform = "none";
         setTrackingStatus("loading", `Init tracking (${video.videoWidth}x${video.videoHeight})...`);
 
         let frameCount = 0;
@@ -198,17 +191,12 @@
         const controller = new Controller({
           inputWidth: video.videoWidth,
           inputHeight: video.videoHeight,
-          filterMinCF: 0.0001,
+          filterMinCF: 0.01,
           filterBeta: 10000,
           missTolerance: 5,
           warmupTolerance: 1,
           onUpdate: (data) => {
             if (data.type === "updateMatrix") {
-              // Paint the video frame in lockstep with MindAR's pose update
-              if (video.readyState >= 2) {
-                camCtx.drawImage(video, 0, 0, camCanvas.width, camCanvas.height);
-              }
-
               const { targetIndex, worldMatrix } = data;
               if (targetIndex === 0 && unityInstance) {
                 if (worldMatrix) {
